@@ -1,0 +1,45 @@
+{
+  "name": "MediLens AI",
+  "short_name": "MediLens",
+  "description": "Scan. Remember. Stay Healthy.",
+  "start_url": "/",
+  "scope": "/",
+  "id": "/",
+  "display": "standalone",
+  "theme_color": "#086B63",
+  "background_color": "#F8FBFA",
+  "categories": [
+    "health",
+    "medical"
+  ],
+  "icons": [
+    {
+      "src": "/icons/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My medicines",
+      "url": "/medicines"
+    },
+    {
+      "name": "History",
+      "url": "/history"
+    }
+  ]
+}

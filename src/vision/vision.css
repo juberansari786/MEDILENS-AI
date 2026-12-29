@@ -1,0 +1,210 @@
+.ml-scan,
+.ml-capture,
+.ml-scan * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ml-scan .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ml-capture [hidden] {
+  display: none;
+}
+.ml-capture button,
+.ml-scan button {
+  min-height: 48px;
+}
+.ml-photo,
+.ml-view {
+  position: relative;
+  background: #112d2c;
+  color: #fff;
+  border-radius: 22px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ml-view video {
+  display: block;
+  width: 100%;
+  height: clamp(262px, 52dvh, 480px);
+  object-fit: contain;
+}
+.ml-photo img {
+  display: block;
+  width: 100%;
+  height: clamp(222px, 37dvh, 390px);
+  object-fit: contain;
+  animation: ml-in 0.25s ease-out;
+}
+.ml-tools {
+  display: flex;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  gap: 8px;
+}
+.ml-tools button,
+.ml-shutter button {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: none;
+  padding: 0;
+  border-radius: 50%;
+  background: #102a2de0;
+  color: #fff;
+}
+.ml-tools button[aria-pressed="true"] {
+  background: #fff;
+  color: #064e48;
+}
+.ml-shutter {
+  display: grid;
+  justify-items: center;
+  position: absolute;
+  inset: auto 0 10px;
+  gap: 6px;
+}
+.ml-shutter span {
+  background: #102a2dea;
+  color: #fff;
+  padding: 5px 12px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+}
+.ml-shutter button {
+  width: 60px;
+  height: 60px;
+  border: 3px solid white;
+}
+.ml-shutter button span {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: white;
+}
+.ml-reticle {
+  position: absolute;
+  inset: 23% 10% 32%;
+  border: 2px solid #effffc;
+  border-radius: 22px;
+  box-shadow: 0 0 0 70vmax #071c202b;
+  pointer-events: none;
+}
+.ml-reticle i {
+  position: absolute;
+  inset: 12% 5% auto;
+  height: 2px;
+  background-color: #9fe7ca;
+  animation: ml-scan 2.1s ease-in-out infinite alternate;
+}
+.ml-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ml-gallery figure {
+  margin: 0;
+  flex: 1 1 90px;
+  max-width: 155px;
+}
+.ml-gallery img {
+  width: 100%;
+  aspect-ratio: 1.5;
+  object-fit: contain;
+  border-radius: 14px;
+  background: var(--bg);
+}
+.ml-gallery figcaption {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.ml-reading {
+  flex: 1 1 115px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+.ml-source img {
+  width: 100%;
+  max-height: 55dvh;
+  object-fit: contain;
+  background: var(--bg);
+  border-radius: 16px;
+}
+.ml-crop {
+  position: relative;
+  width: calc(100% - 56px);
+  margin: 18px auto;
+}
+.ml-crop img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+.ml-crop svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: #07393612;
+  stroke: white;
+  stroke-width: 1;
+  filter: drop-shadow(1px 1px 1px #123);
+}
+.ml-crop button {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.ml-crop button i {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #086b63;
+  border: 3px solid white;
+  box-shadow: 0 1px 5px #1237;
+}
+.ml-spin {
+  animation: ml-spin 1s linear infinite;
+}
+.ml-match svg {
+  animation: ml-in 0.45s ease-out;
+}
+.ml-warning svg {
+  animation: ml-in 0.23s ease-out;
+}
+@keyframes ml-scan {
+  to {
+    top: 88%;
+  }
+}
+@keyframes ml-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ml-in {
+  from {
+    transform: scale(0.95);
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ml-scan *,
+  .ml-capture * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "name": "medilens-ai",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests api",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "format": "prettier --write src api tests"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5",
+    "@fontsource-variable/manrope": "^5",
+    "@fontsource-variable/noto-sans-devanagari": "^5",
+    "@supabase/supabase-js": "^2",
+    "date-fns": "^4",
+    "date-fns-tz": "^3",
+    "idb": "^8",
+    "jpeg-js": "^0.4.4",
+    "lucide-react": "latest",
+    "motion": "^12",
+    "react": "^19",
+    "react-dom": "^19",
+    "react-router-dom": "^7",
+    "uuid": "^13",
+    "web-push": "^3.6.7",
+    "zod": "^4",
+    "zustand": "^5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4",
+    "@electric-sql/pglite": "latest",
+    "@playwright/test": "^1",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/web-push": "^3",
+    "@vitejs/plugin-react": "^6",
+    "eslint": "^9",
+    "typescript-eslint": "^8",
+    "typescript": "~5.9.3",
+    "vite": "^8",
+    "vitest": "^4",
+    "prettier": "^3",
+    "sharp": "^0.34.4",
+    "@testing-library/react": "^16",
+    "jsdom": "^28"
+  }
+}
