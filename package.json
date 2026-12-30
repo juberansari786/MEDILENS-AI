@@ -11,10 +11,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests api",
+    "lint": "eslint src tests api server",
     "test": "vitest run",
     "e2e": "playwright test",
-    "format": "prettier --write src api tests"
+    "format": "prettier --write src api server tests"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5",

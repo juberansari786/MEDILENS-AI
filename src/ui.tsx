@@ -42,4 +42,5 @@ export function failure(){notify(translate(useApp.getState().lang)('Could not sa
 export function displayDate(date:number,tz:string,lang:Lang,short=false){
  return new Intl.DateTimeFormat(lang==='hi'?'hi-IN':'en-IN',{timeZone:tz,day:'numeric',month:short?'short':'long',weekday:short?undefined:'long'}).format(date)
 }
-export const statuses={upcoming:['Upcoming','आने वाली','Aane wali'],due:['Due now','अभी का समय','Abhi'],confirmed:['Taken','ले ली','Le li'],overdue:['Overdue','समय बीता','Samay beet gaya'],unconfirmed:['Unconfirmed','पुष्टि बाकी','Pushti baaki'],missed:['Missed','छूट गई','Chhoot gayi'],disabled:['Disabled','बंद','Band']} as const
+export const statuses:Record<string,[string,string,string]>={upcoming:['Upcoming','आने वाली','Aane wali'],due:['Due now','अभी का समय','Abhi'],confirmed:['Taken','ले ली','Le li'],overdue:['Overdue','समय बीता','Samay beet gaya'],unconfirmed:['Unconfirmed','पुष्टि बाकी','Pushti baaki'],missed:['Missed','छूट गई','Chhoot gayi'],disabled:['Disabled','बंद','Band']}
+

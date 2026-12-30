@@ -95,12 +95,24 @@ export function checkLedger(p: Profile) {
   const balances = new Map<string, number>();
   const consumed = new Map<string, StockEvent>();
   const doses = new Map(p.doses.map((d) => [d.id, d]));
+  const intake = p.audit.filter(
+    (a) => a.action === "confirm" || a.action === "undo",
+  );
+  let position = 0;
   const equal = (a: number, b: number) => Math.abs(a - b) < 1e-6;
   for (const event of p.stockEvents) {
     const before = balances.get(event.medicineId) ?? 0;
     const after = before + event.delta;
     if (after < -1e-6) throw new Failure(400);
     if (event.doseId) {
+      const entry = intake[position++];
+      if (
+        !entry ||
+        entry.action !== event.kind ||
+        entry.at !== event.at ||
+        entry.doseId !== event.doseId
+      )
+        throw new Failure(400);
       const d = doses.get(event.doseId);
       const debit = consumed.get(event.doseId);
       if (!d || event.medicineId !== d.medicineId) throw new Failure(400);
@@ -115,7 +127,10 @@ export function checkLedger(p: Profile) {
     }
     balances.set(event.medicineId, after);
   }
-  if (p.doses.some((d) => !!d.confirmedAt !== consumed.has(d.id)))
+  if (
+    position !== intake.length ||
+    p.doses.some((d) => d.confirmedAt !== consumed.get(d.id)?.at)
+  )
     throw new Failure(400);
   if (p.medicines.some((m) => !equal(balances.get(m.id) ?? 0, m.stock ?? 0)))
     throw new Failure(400);

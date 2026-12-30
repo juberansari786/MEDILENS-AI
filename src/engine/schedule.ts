@@ -105,12 +105,14 @@ export function reconcile(p: Profile, now = Date.now()): Profile {
   const today = dateKey(now, p.tz)
   const projectedThrough = dateAt(addDays(today, 32), '00:00', p.tz) - 1
   const old = new Map(p.doses.map(d => [d.id, d]))
-  const fixed = new Set(p.audit.map(log => log.doseId))
+  // A comparison alone is not an intake. Do not leave an obsolete future
+  // occurrence active just because someone previewed it with a camera.
+  const fixed = new Set(p.audit.filter(log => log.action === 'confirm' || log.action === 'undo').map(log => log.doseId))
   const sos = new Set(p.medicines.flatMap(m => m.schedules.filter(s => s.frequency === 'sos').map(s => s.id)))
   const result = new Map<string, Dose>()
   const occupied = new Set<string>()
   for (const d of p.doses) {
-    if (d.at < minute || d.confirmedAt != null || d.missed || fixed.has(d.id) || sos.has(d.scheduleId)) {
+    if (d.at < minute || d.confirmedAt != null || d.missed || fixed.has(d.id) || (sos.has(d.scheduleId) && d.at <= now)) {
       result.set(d.id, d)
       if (!d.cancelled) occupied.add(d.medicineId + ':' + d.at)
     }
@@ -155,11 +157,13 @@ export function mealChange(p: Profile, meal: Meal, time: string, now = Date.now(
       adjusted.set(occurrenceId(p, m, s, date), actual + (s.offset ?? 0) * MINUTE)
     }
   }
-  const fixed = new Set(p.audit.map(log => log.doseId))
+  const fixed = new Set(p.audit.filter(log => log.action === 'confirm' || log.action === 'undo').map(log => log.doseId))
   const doses = p.doses.map(d => {
     const at = adjusted.get(d.id)
     if (at == null || at === d.at || d.cancelled || d.missed || d.confirmedAt != null || fixed.has(d.id)) return d
-    return { ...d, at }
+    const moved = { ...d, at }
+    delete moved.comparison
+    return moved
   })
   return reconcile({ ...p, meals, doses }, now)
 }

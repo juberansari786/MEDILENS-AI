@@ -19,11 +19,13 @@ import {
 import { vapid, deliver, type Subscription } from "../server/push.js";
 
 const bucket = (db: SupabaseClient) => db.storage.from("medilens-private");
+function medicineRefs(p: Profile) {
+  return new Set(p.medicines.flatMap((m) => m.photos.map((f) => f.src)));
+}
 function refs(p: Profile) {
-  return new Set([
-    ...(p.photo ? [p.photo] : []),
-    ...p.medicines.flatMap((m) => m.photos.map((f) => f.src)),
-  ]);
+  const result = medicineRefs(p);
+  if (p.photo) result.add(p.photo);
+  return result;
 }
 async function fileNames(db: SupabaseClient, profile: string) {
   let offset = 0;
@@ -105,6 +107,15 @@ async function execute(
       const [row] = await read(profile.id);
       if (!row && revision !== 0) throw new Failure(409);
       const next = row ? mergeGrant(row, profile) : profile;
+      // A medicine grant cannot turn a private avatar into a signed pack image.
+      if (
+        row &&
+        !row.owner &&
+        row.profile.photo &&
+        !medicineRefs(row.profile).has(row.profile.photo) &&
+        medicineRefs(next).has(row.profile.photo)
+      )
+        throw new Failure(403);
       checkLedger(next);
       const old = row ? refs(row.profile) : new Set<string>(),
         current = refs(next);
@@ -126,9 +137,16 @@ async function execute(
       if (removed.length) await remove(db, removed);
       return result;
     }
-    case "images":
+    case "images": {
       await action("images", { profileId: input.profileId });
-      return fileNames(db, input.profileId);
+      const [row] = await read(input.profileId);
+      if (!row || (!row.owner && !row.permissions.includes("medicines")))
+        throw new Failure(403);
+      const names = await fileNames(db, input.profileId);
+      if (row.owner) return names;
+      const allowed = medicineRefs(row.profile);
+      return names.filter((h) => allowed.has(h));
+    }
     case "upload": {
       const { profileId, src, hash } = input;
       await action("images", { profileId });
@@ -138,7 +156,10 @@ async function execute(
         upsert: false,
         cacheControl: "0",
       });
-      if (error) throw new Failure(503);
+      // Upload paths are content-addressed. A retry after a lost response may
+      // encounter an existing object even before the profile references it.
+      if (error && !(await fileNames(db, profileId)).includes(hash))
+        throw new Failure(503);
       return hash;
     }
     case "deleteProfile":

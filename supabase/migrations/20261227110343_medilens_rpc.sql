@@ -101,17 +101,21 @@ begin
  insert into inventory_transactions(profile_id,id,medicine_id,event)
  select pid,(e->>'id')::uuid,(e->>'medicineId')::uuid,e
  from jsonb_array_elements(doc->'stockEvents') with ordinality x(e,ord) order by ord on conflict do nothing;
- insert into audit_logs(profile_id,id,actor,event)
- select pid,(e->>'id')::uuid,actor,e
- from jsonb_array_elements(doc->'audit') with ordinality x(e,ord) order by ord on conflict do nothing;
-
- -- A dose that has been acted on cannot be removed or silently rescheduled.
+ -- Only previously posted intake and reversal records freeze an occurrence.
+ -- A camera attempt leaves the schedule editable. An offline client can also
+ -- edit an upcoming dose and report intake before its next successful sync.
  if exists (
    select 1 from scheduled_doses d
    left join jsonb_array_elements(doc->'doses') n on (n->>'id')::uuid=d.id
-   where d.profile_id=pid and (n is null or (n->>'at')::bigint<>(d.details->>'at')::bigint)
-   and exists(select 1 from audit_logs a where a.profile_id=pid and (a.event->>'doseId')::uuid=d.id)
+   where d.profile_id=pid and (n is null or
+     n-array['confirmedAt','method','comparison','missed','cancelled'] is distinct from
+     d.details-array['comparison','missed','cancelled'])
+   and exists(select 1 from audit_logs a where a.profile_id=pid and (a.event->>'doseId')::uuid=d.id
+              and a.event->>'action' in ('confirm','undo'))
  ) then raise exception 'recorded occurrence cannot change'; end if;
+ insert into audit_logs(profile_id,id,actor,event)
+ select pid,(e->>'id')::uuid,actor,e
+ from jsonb_array_elements(doc->'audit') with ordinality x(e,ord) order by ord on conflict do nothing;
  delete from scheduled_doses d where d.profile_id=pid and not exists(
    select 1 from jsonb_array_elements(doc->'doses') v where (v->>'id')::uuid=d.id);
  insert into scheduled_doses(profile_id,id,medicine_id,schedule_id,due_at,details)

@@ -42,9 +42,10 @@ export async function subscribePush(publicKey: string) {
   return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
 }
 
-async function show(title: string, body: string, tag: string, url: string) {
+async function show(title: string, body: string, tag: string, url: string, expiresAt = Infinity) {
   if (notificationPermission() !== 'granted') throw new Error('Notifications are not enabled')
   const reg = await registration()
+  if (Date.now() >= expiresAt || (Number.isFinite(expiresAt) && document.hidden)) return
   await reg.showNotification(title, { body, data: { url }, tag, silent: true })
 }
 
@@ -55,7 +56,7 @@ export async function testNotification() {
 export async function localNotice(body: string, tag: string, url: string, expiresAt: number) {
   // A server subscription already delivers the same reminders while online.
   if (notificationPermission() !== 'granted' || (navigator.onLine && await getPush())) return
-  if (Date.now() < expiresAt) await show('MediLens AI', body, tag, url)
+  if (Date.now() < expiresAt) await show('MediLens AI', body, tag, url, expiresAt)
 }
 
 export async function closeNotices(doseIds: Set<string>) {
@@ -63,7 +64,13 @@ export async function closeNotices(doseIds: Set<string>) {
   const reg = await navigator.serviceWorker.getRegistration()
   const notices = await reg?.getNotifications?.()
   for (const n of notices ?? []) {
-    const id = typeof n.data?.url === 'string' && n.data.url.match(/^\/dose\/([^?#/]+)/)?.[1]
-    if (id && doseIds.has(id)) n.close()
+    if (typeof n.data?.url !== 'string') continue
+    try {
+      const url = new URL(n.data.url, location.origin)
+      const id = url.pathname.match(/^\/dose\/([^/]+)$/)?.[1]
+      if (url.origin === location.origin && id && doseIds.has(id)) n.close()
+    } catch {
+      // Ignore malformed notification metadata without skipping other alerts.
+    }
   }
 }

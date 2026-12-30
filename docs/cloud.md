@@ -69,7 +69,9 @@ An owner invites a **verified email address**, chooses grants, shares the genera
 | history | Past and recorded dose snapshots, time and confirmation method |
 | alerts | Receive generic unconfirmed notifications via subscribed devices |
 
-Shared profiles include the display name, locale and timezone. No grant gives a caregiver owner privileges. Changes use a per-profile revision and idempotent replay hash. A stale version returns HTTP 409. Export pending local edits before loading the latest version. There is no silent last-writer-wins merge. A stock debit and confirmation are saved in the same transaction. An undo creates a compensating inventory and audit entry. Posted intake is user-reported.
+Shared profiles include the display name, locale and timezone. A medicine manager sees references attached to medicines. A profile photo kept solely as an avatar stays private. Revocation prevents further authorized reads and future push deliveries. It cannot recall prior exports, offline copies or notifications already handed to a push provider.
+
+Changes use a per-profile revision and idempotent replay hash. A stale version returns HTTP 409. Export pending local edits before loading the latest version. A stock debit and confirmation are saved in the same transaction. An undo creates a compensating inventory and audit entry. An image comparison alone leaves an upcoming occurrence editable. Once an intake has been recorded, the original time and medicine snapshot remain fixed, including after reversal. Posted intake is user-reported.
 
 ## Schema and retention
 
@@ -104,4 +106,4 @@ Unclaimed obsolete jobs are replaced after edits. Scheduled cleanup removes expi
 
 ## Validation
 
-Run **npx vitest run tests/cloud**. The SQL suite runs migrations in PostgreSQL via PGlite with simulated Supabase auth and storage tables and role grants. The API suite tests local authorization, payload projection, validation and ledger checks. Live email, SMS, OAuth, object storage, RLS on managed infrastructure, cron timing, push transport and service-worker delivery require a configured staging environment.
+Run **npx vitest run tests/cloud**. The SQL suite runs migrations in PostgreSQL via PGlite with simulated Supabase auth and storage tables and role grants. It checks caregiver routing, revocation, stock alert generation, inventory restoration and comparison history. The API tests use local fixtures for access control, ledger consistency, signed image eligibility and the order of profile updates and avatar deletion. Live email, SMS, OAuth, object storage, RLS on managed infrastructure, cron timing, push transport and service-worker delivery require a configured staging environment.

@@ -107,6 +107,20 @@ describe('wall-clock and elapsed-time scheduling', () => {
     expect(taken.doses[2].at).toBe(at('08:05'))
     expect(proposed.meals).toEqual([{ date, meal: 'breakfast', time: '09:30' }])
   })
+  it('removes stale comparisons and future reminders after editing an unconfirmed occurrence', () => {
+    const p = reconcile(sample(schedule({meal:'breakfast',offset:5})), start)
+    const first = p.doses[0]
+    first.comparison = 'consistent'
+    p.audit.push({id:v4(),doseId:first.id,action:'compare:consistent',at:at('06:30')})
+    const updated = mealChange(p, 'breakfast', '09:00', at('07:20'))
+    expect(updated.doses[0]).toMatchObject({id:first.id, at:at('09:05')})
+    expect(updated.doses[0].comparison).toBeUndefined()
+    const paused = reconcile(change(p, {enabled:false}), at('07:20'))
+    expect(paused.doses).toHaveLength(0)
+    expect(paused.audit).toEqual(p.audit)
+    const sosOnly = reconcile(change(p, {schedules:[{...p.medicines[0].schedules[0],frequency:'sos'}]}), at('07:20'))
+    expect(sosOnly.doses).toEqual([])
+  })
   it('keeps one occurrence per medicine at coinciding times and groups different medicines', () => {
     const p = sample(schedule(), schedule())
     p.medicines.push(sample().medicines[0])

@@ -3,7 +3,9 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import { createProfile, reconcile } from "../src/engine/schedule";
 import { clock, dateKey } from "../src/engine/dates";
-import { confirmDose, undoDose } from "../src/engine/records";
+import { adjustStock, confirmDose, undoDose } from "../src/engine/records";
+import { checkLedger } from "../server/access";
+import type { Job } from "../server/push";
 import type { Profile, Medicine } from "../src/model";
 
 const users = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
@@ -184,5 +186,187 @@ describe("MediLens private database with stub Supabase auth/storage schemas", ()
     expect(
       await value("(select count(*)::integer from medilens.reminder_jobs)"),
     ).toBe(0);
+  });
+  it("round trips image references, comparison attempts, edited jobs and inventory through PostgreSQL", async () => {
+    const now = Date.now();
+    const pid = crypto.randomUUID();
+    const p = createProfile("Test");
+    const later = now + 2 * 3600_000;
+    const med: Medicine = {
+      id: pid,
+      name: "Test item",
+      strength: "Text only",
+      form: "other",
+      quantity: 1,
+      unit: "unit",
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
+      instructions: "",
+      stock: null,
+      low: 2,
+      details: {},
+      photos: [{ id: crypto.randomUUID(), kind: "front", src: "b".repeat(64) }],
+      schedules: [
+        {
+          id: crypto.randomUUID(),
+          label: "Time",
+          frequency: "daily",
+          time: clock(later, p.tz, false),
+          enabled: true,
+          start: dateKey(later, p.tz),
+        },
+      ],
+    };
+    const plan = reconcile(
+      { ...p, photo: "a".repeat(64), medicines: [med] },
+      now,
+    );
+    const dose = plan.doses[0];
+    const compared = adjustStock(
+      {
+        ...plan,
+        doses: plan.doses.map((d) =>
+          d.id === dose.id ? { ...d, comparison: "uncertain" as const } : d,
+        ),
+        audit: [
+          {
+            id: crypto.randomUUID(),
+            doseId: dose.id,
+            at: now,
+            action: "compare:uncertain",
+          },
+        ],
+      },
+      pid,
+      3,
+      "refill",
+    );
+    checkLedger(compared);
+    expect(await save(compared, 0, "comparison")).toBe(1);
+    expect(await value("medilens.snapshot($1)", p.id)).toEqual(compared);
+    const moved = structuredClone(compared);
+    delete moved.photo;
+    moved.medicines[0].photos = [];
+    moved.doses[0].at += 60_000;
+    delete moved.doses[0].comparison;
+    expect(await save(moved, 1, "edit")).toBe(2);
+    expect(await value("medilens.snapshot($1)", p.id)).toEqual(moved);
+    expect(
+      await value(
+        "(select count(*)::int from medilens.medicine_images where profile_id=$1)",
+        p.id,
+      ),
+    ).toBe(0);
+    expect(
+      await value(
+        "(select count(*)::int from medilens.reminder_jobs where dose_id=$1 and stage='due' and fire_at=to_timestamp($2/1000.0))",
+        dose.id,
+        dose.at,
+      ),
+    ).toBe(0);
+    const taken = confirmDose(moved, dose.id, "manual");
+    checkLedger(taken);
+    expect(await save(taken, 2, "confirm")).toBe(3);
+    expect(
+      await value(
+        "(select count(*)::int from medilens.reminder_jobs where dose_id=$1 and claimed_at is null)",
+        dose.id,
+      ),
+    ).toBe(0);
+    expect(
+      await value(
+        "(select count(*)::int from medilens.reminder_jobs where dose_id=$1 and stage='stock')",
+        pid,
+      ),
+    ).toBe(1);
+    const tampered = structuredClone(taken);
+    tampered.doses[0].name = "Changed";
+    await expect(save(tampered, 3, "rename")).rejects.toThrow(
+      "recorded occurrence cannot change",
+    );
+    const undone = undoDose(taken, dose.id);
+    checkLedger(undone);
+    expect(await save(undone, 3, "reverse")).toBe(4);
+    expect(await value("medilens.snapshot($1)", p.id)).toEqual(undone);
+    expect(
+      await value(
+        "(select count(*)::int from medilens.reminder_jobs where dose_id=$1 and stage='stock')",
+        pid,
+      ),
+    ).toBe(0);
+    await action(actor, "deleteProfile", { profileId: p.id });
+  });
+  it("delivers only consented alerts to the caregiver and excludes revoked subscriptions", async () => {
+    const p = createProfile("Test");
+    const now = Date.now(),
+      later = now + 3600_000;
+    const med: Medicine = {
+      id: crypto.randomUUID(),
+      name: "Private",
+      strength: "Test",
+      form: "other",
+      quantity: 1,
+      unit: "test",
+      instructions: "",
+      photos: [],
+      details: {},
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
+      stock: null,
+      low: 0,
+      schedules: [
+        {
+          id: crypto.randomUUID(),
+          label: "Time",
+          frequency: "daily",
+          time: clock(later, p.tz, false),
+          enabled: true,
+          start: dateKey(later, p.tz),
+        },
+      ],
+    };
+    const plan = reconcile(
+      { ...p, prefs: { ...p.prefs, showName: true }, medicines: [med] },
+      now,
+    );
+    await save(plan, 0, "create");
+    const email = "care@example.org";
+    const code = await action(actor, "invite", {
+      profileId: p.id,
+      email,
+      permissions: ["alerts"],
+    });
+    await action(care, "accept", { code, email });
+    for (const user of [actor, care, other])
+      await action(user, "subscribe", {
+        sub: { endpoint: "https://test.invalid/" + user, keys: {} },
+      });
+    const release = async (id: string) =>
+      db.query(
+        "update medilens.reminder_jobs set fire_at=now()-interval '1 second',expires_at=now()+interval '1 minute' where dose_id=$1 and stage in ('due','care')",
+        [id],
+      );
+    await release(plan.doses[0].id);
+    const first = (await value("ml_claim()")) as Job[];
+    expect(first).toHaveLength(2);
+    expect(first.find((j) => j.stage === "care")).toMatchObject({
+      name: null,
+      sub: { endpoint: "https://test.invalid/" + care },
+    });
+    expect(first.find((j) => j.stage === "due")).toMatchObject({
+      name: "Private",
+      sub: { endpoint: "https://test.invalid/" + actor },
+    });
+    const [grant] = (await action(actor, "access", { profileId: p.id })) as {
+      id: string;
+    }[];
+    await action(actor, "revoke", { id: grant.id });
+    await release(plan.doses[1].id);
+    const second = (await value("ml_claim()")) as Job[];
+    expect(second).toHaveLength(1);
+    expect(second[0].stage).toBe("due");
+    await action(actor, "deleteProfile", { profileId: p.id });
   });
 });
